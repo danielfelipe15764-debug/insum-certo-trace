@@ -37,6 +37,19 @@ export interface OrdemServico {
   dataProgramada: string;
   responsavel: string;
   status: "aberta" | "em_andamento" | "concluida";
+  planejamentoCarga?: { produtoId: string; areaHa: number; doseTHa: number };
+}
+
+export interface Carga {
+  fornecedor: string;
+  taraKg: number;
+  brutoKg: number;
+  areaPlanejadaHa: number;
+  origemPeso: "manual" | "demonstrativo";
+  areaAplicadaHa?: number;
+  sobraT?: number;
+  devolucaoT?: number;
+  origemArea?: "informada" | "demonstrativa";
 }
 
 export interface Insumo {
@@ -56,6 +69,7 @@ export interface Insumo {
   status: StatusInsumo;
   veiculo?: string;
   motorista?: string;
+  carga?: Carga;
 }
 
 export interface Evento {

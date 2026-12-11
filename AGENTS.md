@@ -15,3 +15,5 @@
 - Overage (estouro) is computed only by calcularEstouro/faixaEstouro in src/lib/insum/estouro.ts so every screen agrees.
 - Farm PDF maps are drawn on a canvas from tiles (neutral background fallback) instead of screenshotting the DOM, so download never fails on CORS.
 - Consumption monitoring (calda) logic lives in src/lib/insum/calda.ts (pure, tested); demo cycles in calda-seed.ts are static, not in the store, so the sensor/Solinftec feed can replace them later.
+- Load tickets remain Insumo records with optional carga metadata and OS-level planning; pure validation and mass-balance rules live in cargas.ts, so QR tracking, reports and OS totals share the same simulated data. Weigh only at the company; never request arrival weights or claim live scale/Solinftec integration.
+- Load applications keep quantidade as recommended mass for the applied area, quantidadeAplicada as estimated consumption, and original tara/bruto in carga; compute actual dispatched mass from those weights, avoiding double-counting planned OS totals across trips.

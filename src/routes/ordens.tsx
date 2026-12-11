@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { StatusBadge } from "@/components/insum/StatusBadge";
 import { useApp } from "@/lib/insum/store";
+import { resumoOsCarga } from "@/lib/insum/cargas";
+import { fmtCarga } from "@/components/insum/CargaDetails";
 
 export const Route = createFileRoute("/ordens")({
   head: () => ({
@@ -87,6 +89,16 @@ function Ordens() {
                 ))}
                 {itens.length === 0 && <li className="py-3 text-sm text-muted-foreground">Nenhum insumo vinculado.</li>}
               </ul>
+
+              {o.planejamentoCarga && (() => {
+                const r = resumoOsCarga(o, data.insumos);
+                return <div className="mt-3 space-y-2 rounded-xl bg-secondary p-3 text-sm">
+                  <p className="font-semibold">Fechamento das cargas · {r.cargas.length} viagens</p>
+                  <p>Planejado {fmtCarga(r.planejadoT)} t · saído {fmtCarga(r.saidoT)} t · aplicado estimado {fmtCarga(r.aplicadoT)} t</p>
+                  <p className="text-xs text-muted-foreground">{r.semChegada} cargas sem chegada · devolvido ao estoque {fmtCarga(r.devolvidoT)} t</p>
+                  <Link to="/cargas" className="inline-flex font-semibold text-primary">Ver tickets e fechar OS</Link>
+                </div>;
+              })()}
 
               <Link to="/rastreabilidade" search={{ qr: "" }} className="mt-3 inline-flex text-sm font-semibold text-primary">
                 Abrir rastreabilidade

@@ -6,6 +6,7 @@ import { fmtDataHora, statusLabel, useApp } from "@/lib/insum/store";
 import { exportarCsv, exportarPdf } from "@/lib/insum/export";
 import { calcularEstouro, fmtEstouro } from "@/lib/insum/estouro";
 import { fmtCoord } from "@/lib/insum/geo";
+import { pesoLiquidoT } from "@/lib/insum/cargas";
 
 export const Route = createFileRoute("/relatorios")({
   head: () => ({
@@ -52,11 +53,12 @@ function Relatorios() {
         produto: p.nome,
         lote: i.lote,
         nf: i.notaFiscal,
-        venc: new Date(i.vencimento + "T12:00:00").toLocaleDateString("pt-BR"),
+        venc: i.carga ? "Não se aplica" : new Date(i.vencimento + "T12:00:00").toLocaleDateString("pt-BR"),
         estouro: (() => { const e = calcularEstouro(i); return e ? fmtEstouro(e.percentual) : "—"; })(),
         coord: fmtCoord(ultimo.lat, ultimo.lng),
-        retirado: `${i.quantidade} ${p.unidade}`,
-        aplicado: i.quantidadeAplicada !== undefined ? `${i.quantidadeAplicada} ${p.unidade}` : "—",
+        retirado: `${i.carga ? pesoLiquidoT(i.carga.taraKg, i.carga.brutoKg) : i.quantidade} ${i.unidade ?? p.unidade}`,
+        aplicado: i.quantidadeAplicada !== undefined ? `${i.quantidadeAplicada} ${i.unidade ?? p.unidade}${i.carga ? " (estimado)" : ""}` : "—",
+        carga: i.carga ? [i.carga.fornecedor, `${i.carga.taraKg} kg`, `${i.carga.brutoKg} kg`, i.veiculo ?? "—", i.motorista ?? "—", `${i.carga.areaAplicadaHa ?? "—"} ha`, `${i.carga.sobraT ?? "—"} t`, `${i.carga.devolucaoT ?? "—"} t`] : Array<string>(8).fill("—"),
         os: ordem(i.osId)?.codigo ?? "",
         local: `${fazenda(i.fazendaId)?.nome} · ${talhaoNome(i.fazendaId, i.talhaoId)}`,
         status: statusLabel[i.status] ?? i.status,
@@ -65,8 +67,8 @@ function Relatorios() {
       };
     });
 
-  const colunas = ["QR Code", "Produto", "NF", "Lote", "Vencimento", "Retirado", "Aplicado", "Estouro %", "OS", "Fazenda / Talhão", "Status", "Última leitura", "Lat/long", "Responsável"];
-  const matriz = linhasDados.map((l) => [l.qr, l.produto, l.nf, l.lote, l.venc, l.retirado, l.aplicado, l.estouro, l.os, l.local, l.status, l.ultima, l.coord, l.responsavel]);
+  const colunas = ["QR Code", "Produto", "NF", "Lote", "Vencimento", "Retirado", "Aplicado", "Estouro %", "OS", "Fazenda / Talhão", "Status", "Última leitura", "Lat/long", "Responsável", "Fornecedor", "Tara", "Bruto", "Placa", "Motorista", "Área aplicada", "Sobra na fazenda", "Devolução ao estoque"];
+  const matriz = linhasDados.map((l) => [l.qr, l.produto, l.nf, l.lote, l.venc, l.retirado, l.aplicado, l.estouro, l.os, l.local, l.status, l.ultima, l.coord, l.responsavel, ...l.carga]);
   const subtitulo = `Período ${new Date(de + "T12:00:00").toLocaleDateString("pt-BR")} a ${new Date(ate + "T12:00:00").toLocaleDateString("pt-BR")} · ${linhasDados.length} registros`;
 
   return (
@@ -162,6 +164,7 @@ function Relatorios() {
                 <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">{l.ultima}</td>
                 <td className="px-3 py-3 whitespace-nowrap font-mono text-xs text-muted-foreground">{l.coord}</td>
                 <td className="px-3 py-3 text-muted-foreground">{l.responsavel}</td>
+                {l.carga.map((v, idx) => <td key={idx} className="whitespace-nowrap px-3 py-3 text-muted-foreground">{v}</td>)}
               </tr>
             ))}
             {linhasDados.length === 0 && (

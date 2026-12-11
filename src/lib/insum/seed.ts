@@ -74,6 +74,9 @@ const produtos = [
   { id: "prd-6", codigo: "SOJ-INT", nome: "Semente Soja Intacta", categoria: "Semente", unidade: "sc" },
   { id: "prd-7", nome: "Óleo Mineral Adjuvante", categoria: "Adjuvante", unidade: "L" },
   { id: "prd-8", nome: "Micronutriente Zn/B", categoria: "Fertilizante Foliar", unidade: "L" },
+  { id: "prd-9", codigo: "GES-01", nome: "Gesso agrícola", categoria: "Insumo de aplicação", unidade: "t" },
+  { id: "prd-10", codigo: "CAL-01", nome: "Calcário agrícola", categoria: "Insumo de aplicação", unidade: "t" },
+  { id: "prd-11", codigo: "AGR-01", nome: "Agrophos", categoria: "Insumo de aplicação", unidade: "t" },
 ];
 
 const ordens = [
@@ -325,5 +328,37 @@ export function buildSeed(): AppData {
     resolvida: false,
   });
 
-  return { config: { ...CONFIG_ESTOURO_PADRAO }, fazendas, produtos, ordens, insumos, eventos, divergencias, usuarios };
+  const ordensCarga: AppData["ordens"] = [
+    { id: "os-c1", codigo: "OS-2026-0201", descricao: "Aplicação de gesso agrícola", fazendaId: "faz-1", talhaoId: "t-1a", dataProgramada: "2026-12-11", responsavel: "Carlos Menezes", status: "em_andamento", planejamentoCarga: { produtoId: "prd-9", areaHa: 12, doseTHa: 2 } },
+    { id: "os-c2", codigo: "OS-2026-0202", descricao: "Aplicação de calcário", fazendaId: "faz-2", talhaoId: "t-2a", dataProgramada: "2026-12-11", responsavel: "Ana Prado", status: "em_andamento", planejamentoCarga: { produtoId: "prd-10", areaHa: 12, doseTHa: 2 } },
+    { id: "os-c3", codigo: "OS-2026-0203", descricao: "Aplicação de Agrophos", fazendaId: "faz-3", talhaoId: "t-3a", dataProgramada: "2026-12-11", responsavel: "João Batista", status: "em_andamento", planejamentoCarga: { produtoId: "prd-11", areaHa: 10, doseTHa: 0.8 } },
+  ];
+  const viagens = [
+    { osId: "os-c1", area: 6, bruto: 27000, status: "aplicado" as const, aplicada: 12, sobra: 0, devolucao: 0 },
+    { osId: "os-c1", area: 6, bruto: 28000, status: "em_transporte" as const },
+    { osId: "os-c2", area: 12, bruto: 39000, status: "aplicado" as const, aplicada: 23, sobra: 0, devolucao: 1 },
+    { osId: "os-c3", area: 10, bruto: 23000, status: "entregue" as const },
+  ];
+  viagens.forEach((v, idx) => {
+    const os = ordensCarga.find((o) => o.id === v.osId)!;
+    const f = fazendas.find((x) => x.id === os.fazendaId)!;
+    const ins: Insumo = { id: `carga-demo-${idx}`, qrCode: `QR-CARGA-${String(idx + 1).padStart(6, "0")}`, produtoId: os.planejamentoCarga!.produtoId,
+      lote: `AP-2026-${idx + 1}`, notaFiscal: "—", vencimento: "2027-12-31", quantidade: v.area * os.planejamentoCarga!.doseTHa, unidade: "t",
+      osId: os.id, fazendaId: os.fazendaId, talhaoId: os.talhaoId, status: v.status, veiculo: "VWX-7781", motorista: "Luís Ferreira",
+      carga: { fornecedor: "Fornecedor demonstração", taraKg: 15000, brutoKg: v.bruto, areaPlanejadaHa: v.area, origemPeso: "demonstrativo",
+        ...(v.aplicada !== undefined ? { areaAplicadaHa: v.area, sobraT: v.sobra!, devolucaoT: v.devolucao!, origemArea: "demonstrativa" as const } : {}) },
+      ...(v.aplicada !== undefined ? { quantidadeAplicada: v.aplicada } : {}) };
+    insumos.push(ins);
+    const etapas: Evento["tipo"][] = v.status === "aplicado" ? ["cadastro", "saida", "chegada", "aplicacao"] : v.status === "entregue" ? ["cadastro", "saida", "chegada"] : ["cadastro", "saida"];
+    etapas.forEach((tipo, k) => {
+      const geo = tipo === "cadastro" || tipo === "saida" ? ALMOXARIFADO : tipo === "aplicacao" ? centroide(f.talhoes.find((t) => t.id === os.talhaoId)!.poligono) : f.sede;
+      eventos.push({ id: `evt-carga-${idx}-${k}`, insumoId: ins.id, tipo, dataHora: `2026-12-11T${String(7 + k).padStart(2, "0")}:${String(idx * 5).padStart(2, "0")}:00-03:00`, responsavel: os.responsavel, perfil: "operador", local: tipo === "cadastro" || tipo === "saida" ? "Balança da empresa" : f.nome, lat: geo.lat, lng: geo.lng, localizacaoSimulada: true,
+        detalhe: tipo === "saida" ? `Pesagem demonstrativa: tara 15.000 kg · bruto ${v.bruto} kg · líquido ${(v.bruto - 15000) / 1000} t · placa VWX-7781 · motorista Luís Ferreira`
+          : tipo === "chegada" ? "Recebimento por QR confirmado. Sem pesagem na fazenda."
+          : tipo === "aplicacao" ? `Consumo estimado ${v.aplicada} t em ${v.area} ha; sobra ${v.sobra} t; devolução ao estoque ${v.devolucao} t. Sem sensor ou Solinftec conectado.` : `Ticket demonstrativo · ${os.codigo} · ${ins.lote}` });
+    });
+    if (v.status === "em_transporte") divergencias.push({ id: `div-carga-chegada-${idx}`, insumoId: ins.id, tipo: "os_divergente", descricao: `${ins.qrCode}: carga em transporte, aguardando confirmação de chegada.`, severidade: "baixa", dataHora: "2026-12-11T11:00:00-03:00", resolvida: false });
+    if ((v.bruto - 15000) / 1000 !== ins.quantidade) divergencias.push({ id: `div-carga-peso-${idx}`, insumoId: ins.id, tipo: "quantidade_divergente", descricao: `${ins.qrCode}: líquido de saída 13 t × planejado 12 t nesta viagem (+8,3%).`, severidade: "media", dataHora: "2026-12-11T11:00:00-03:00", resolvida: false });
+  });
+  return { config: { ...CONFIG_ESTOURO_PADRAO }, fazendas, produtos, ordens: [...ordens, ...ordensCarga], insumos, eventos, divergencias, usuarios };
 }

@@ -7,6 +7,9 @@ import { useApp, type Geo, type LeituraResultado } from "@/lib/insum/store";
 import { SatMap } from "@/components/insum/SatMap";
 import { Coordenadas } from "@/components/insum/Coordenadas";
 import { ALMOXARIFADO, centroide } from "@/lib/insum/geo";
+import { CargaDetails, fmtCarga } from "@/components/insum/CargaDetails";
+import { consumoCarga, pesoLiquidoT } from "@/lib/insum/cargas";
+import { EstouroBadge } from "@/components/insum/EstouroBadge";
 
 export const Route = createFileRoute("/ler-qr")({
   head: () => ({
@@ -48,6 +51,9 @@ function LerQr() {
   const [fazendaId, setFazendaId] = useState("");
   const [talhaoId, setTalhaoId] = useState("");
   const [quantidade, setQuantidade] = useState("");
+  const [areaHa, setAreaHa] = useState("");
+  const [sobraT, setSobraT] = useState("0");
+  const [devolucaoT, setDevolucaoT] = useState("0");
 
   const insumo = codigo ? insumoPorQr(codigo) : undefined;
 
@@ -60,6 +66,9 @@ function LerQr() {
         setFazendaId(ins.fazendaId);
         setTalhaoId(ins.talhaoId);
         setQuantidade(String(ins.quantidade));
+        setAreaHa(ins.carga ? String(ins.carga.areaPlanejadaHa) : "");
+        setSobraT("0");
+        setDevolucaoT("0");
       }
     },
     [insumoPorQr],
@@ -94,10 +103,14 @@ function LerQr() {
     setCapturando(false);
     if (etapa === "saida") setResultado(registrarSaida(codigo, { veiculo, motorista, fazendaId, geo }));
     else if (etapa === "chegada") setResultado(registrarChegada(codigo, { fazendaId, geo }));
-    else setResultado(registrarAplicacao(codigo, { quantidade: Number(quantidade || 0), fazendaId, talhaoId, geo }));
+    else setResultado(registrarAplicacao(codigo, { quantidade: Number(quantidade || 0), fazendaId, talhaoId, geo, ...(insumo?.carga ? { areaHa: Number(areaHa), sobraT: Number(sobraT), devolucaoT: Number(devolucaoT) } : {}) }));
   }
 
   const talhoes = fazenda(fazendaId)?.talhoes ?? [];
+  let consumo = null;
+  if (insumo?.carga) {
+    try { consumo = consumoCarga(insumo, Number(areaHa), Number(sobraT), Number(devolucaoT), ordem(insumo.osId)?.planejamentoCarga?.doseTHa ?? 0); } catch { /* aguarda campos válidos */ }
+  }
   const sugestoes = data.insumos
     .filter((i) =>
       etapa === "saida" ? i.status === "pendente" : etapa === "chegada" ? i.status === "em_transporte" : i.status === "entregue",
@@ -144,11 +157,11 @@ function LerQr() {
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">{insumo.qrCode}</p>
               <p className="truncate text-lg font-bold text-foreground">{produto(insumo.produtoId)?.nome}</p>
-              <p className="text-sm text-muted-foreground">
+               {!insumo.carga && <p className="text-sm text-muted-foreground">
                 NF {insumo.notaFiscal} · Venc. {new Date(insumo.vencimento + "T12:00:00").toLocaleDateString("pt-BR")}
-              </p>
+               </p>}
               <p className="text-sm text-muted-foreground">
-                Lote {insumo.lote} · {insumo.quantidade} {produto(insumo.produtoId)?.unidade} · {ordem(insumo.osId)?.codigo}
+                Lote {insumo.lote} · {insumo.carga ? pesoLiquidoT(insumo.carga.taraKg, insumo.carga.brutoKg) : insumo.quantidade} {insumo.unidade ?? produto(insumo.produtoId)?.unidade} · {ordem(insumo.osId)?.codigo}
               </p>
               <p className="text-sm text-muted-foreground">
                 Programado: {fazenda(insumo.fazendaId)?.nome} · {talhaoNome(insumo.fazendaId, insumo.talhaoId)}
@@ -156,6 +169,8 @@ function LerQr() {
             </div>
             <StatusBadge status={insumo.status} />
           </div>
+
+          {insumo.carga && <><CargaDetails insumo={insumo} /><p className="rounded-xl bg-accent p-3 text-sm">{etapa === "chegada" ? "Leia o QR para confirmar recebimento. Sem pesagem: a fazenda não possui balança." : etapa === "aplicacao" ? "Informe hectares, sobra ainda na fazenda e devolução já enviada ao estoque (valores separados). Sem balança na fazenda; consumo estimado. Solinftec ainda não conectado." : "A saída deste ticket já inclui a dupla pesagem da empresa. Para nova viagem, emita outro ticket em Tickets de Carga."}</p></>}
 
           <div className="grid gap-3 sm:grid-cols-2">
             {etapa === "saida" && (
@@ -204,7 +219,7 @@ function LerQr() {
                     ))}
                   </select>
                 </Campo>
-                <Campo label={`Quantidade aplicada (${produto(insumo.produtoId)?.unidade})`}>
+                 {!insumo.carga && <Campo label={`Quantidade aplicada (${produto(insumo.produtoId)?.unidade})`}>
                   <input
                     type="number"
                     min={0}
@@ -212,13 +227,21 @@ function LerQr() {
                     onChange={(e) => setQuantidade(e.target.value)}
                     className={inputCls}
                   />
-                </Campo>
+                 </Campo>}
+                 {insumo.carga && <>
+                   <Campo label="Hectares aplicados (ha)"><input type="number" min="0.001" step="any" value={areaHa} onChange={(e) => setAreaHa(e.target.value)} className={inputCls} /></Campo>
+                   <Campo label="Sobra ainda na fazenda (t)"><input type="number" min="0" step="any" value={sobraT} onChange={(e) => setSobraT(e.target.value)} className={inputCls} /></Campo>
+                   <Campo label="Devolução ao estoque (t)"><input type="number" min="0" step="any" value={devolucaoT} onChange={(e) => setDevolucaoT(e.target.value)} className={inputCls} /></Campo>
+                 </>}
               </>
             )}
           </div>
 
+          {insumo.carga && etapa === "aplicacao" && consumo && <div className="space-y-2 rounded-xl bg-secondary p-3 text-sm"><p>Consumo = {fmtCarga(consumo.liquidoT)} − {sobraT || "0"} − {devolucaoT || "0"} = <b>{fmtCarga(consumo.aplicadoT)} t</b></p><p>Esperado: {fmtCarga(consumo.esperadoT)} t · dose real: {fmtCarga(consumo.doseRealTHa)} t/ha</p><EstouroBadge percentual={consumo.desvio.percentual} /></div>}
+
           <button
             onClick={confirmar}
+            disabled={capturando}
             className="flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 py-5 text-lg font-bold text-primary-foreground shadow-card active:scale-[0.99]"
           >
             {capturando ? "Capturando localização..." : etapa === "saida" ? "Confirmar saída" : etapa === "chegada" ? "Confirmar chegada" : "Confirmar aplicação"}
@@ -247,7 +270,7 @@ function LerQr() {
               ))}
             </ul>
           )}
-          {resultado.insumo && (
+           {resultado.insumo && !resultado.insumo.carga && (
             <p className="mt-2 text-xs text-muted-foreground">
               NF {resultado.insumo.notaFiscal} · Lote {resultado.insumo.lote} · Venc.{" "}
               {new Date(resultado.insumo.vencimento + "T12:00:00").toLocaleDateString("pt-BR")}

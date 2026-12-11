@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QrCode, Search, Package, Truck, MapPin, Sprout } from "lucide-react";
 import { fmtDataHora, useApp } from "@/lib/insum/store";
 import { StatusBadge } from "@/components/insum/StatusBadge";
@@ -7,6 +7,8 @@ import { RouteTrackingMap } from "@/components/insum/RouteTrackingMap";
 import { EstouroBadge } from "@/components/insum/EstouroBadge";
 import { Coordenadas } from "@/components/insum/Coordenadas";
 import { calcularEstouro } from "@/lib/insum/estouro";
+import { CargaDetails } from "@/components/insum/CargaDetails";
+import { pesoLiquidoT } from "@/lib/insum/cargas";
 
 export const Route = createFileRoute("/rastreabilidade")({
   validateSearch: (s: Record<string, unknown>) => ({ qr: typeof s["qr"] === "string" ? (s["qr"] as string) : "" }),
@@ -33,15 +35,18 @@ function Rastreabilidade() {
   const { data, produto, fazenda, ordem, talhaoNome, eventosDe } = useApp();
   const [busca, setBusca] = useState(qr);
   const [selecionado, setSelecionado] = useState<string>(
-    data.insumos.find((i) => i.qrCode === qr)?.id ?? data.insumos[0]?.id ?? "",
+    qr || data.insumos[0]?.qrCode || "",
   );
+  useEffect(() => {
+    if (qr) { setSelecionado(qr); setBusca(qr); }
+  }, [qr]);
 
   const lista = data.insumos.filter((i) => {
     const p = produto(i.produtoId);
     const t = busca.toLowerCase();
     return !t || i.qrCode.toLowerCase().includes(t) || p?.nome.toLowerCase().includes(t) || i.lote.toLowerCase().includes(t);
   });
-  const insumo = data.insumos.find((i) => i.id === selecionado);
+  const insumo = data.insumos.find((i) => i.qrCode === selecionado);
   const eventos = insumo ? eventosDe(insumo.id) : [];
   const est = insumo ? calcularEstouro(insumo) : null;
   const un = insumo ? insumo.unidade ?? produto(insumo.produtoId)?.unidade ?? "" : "";
@@ -69,9 +74,9 @@ function Rastreabilidade() {
             {lista.map((i) => (
               <li key={i.id}>
                 <button
-                  onClick={() => setSelecionado(i.id)}
+                  onClick={() => setSelecionado(i.qrCode)}
                   className={`w-full rounded-xl border p-3 text-left ${
-                    selecionado === i.id ? "border-primary bg-accent" : "border-border bg-card"
+                    selecionado === i.qrCode ? "border-primary bg-accent" : "border-border bg-card"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -110,13 +115,13 @@ function Rastreabilidade() {
                 </div>
               )}
               <dl className="mt-4 grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
-                <Info k="Nota fiscal" v={insumo.notaFiscal} />
+                {!insumo.carga && <Info k="Nota fiscal" v={insumo.notaFiscal} />}
                 <Info k="Lote" v={insumo.lote} />
-                <Info k="Vencimento" v={new Date(insumo.vencimento + "T12:00:00").toLocaleDateString("pt-BR")} />
-                <Info k="Quantidade retirada" v={`${insumo.quantidade} ${produto(insumo.produtoId)?.unidade}`} />
+                {!insumo.carga && <Info k="Vencimento" v={new Date(insumo.vencimento + "T12:00:00").toLocaleDateString("pt-BR")} />}
+                <Info k="Quantidade retirada" v={`${insumo.carga ? pesoLiquidoT(insumo.carga.taraKg, insumo.carga.brutoKg) : insumo.quantidade} ${un}`} />
                 <Info
                   k="Quantidade aplicada"
-                  v={insumo.quantidadeAplicada !== undefined ? `${insumo.quantidadeAplicada} ${produto(insumo.produtoId)?.unidade}` : "—"}
+                   v={insumo.quantidadeAplicada !== undefined ? `${insumo.quantidadeAplicada} ${un}${insumo.carga ? " (estimado)" : ""}` : "—"}
                 />
                 <Info k="Ordem de serviço" v={ordem(insumo.osId)?.codigo ?? "—"} />
                 <Info k="Fazenda" v={fazenda(insumo.fazendaId)?.nome ?? "—"} />
@@ -125,6 +130,8 @@ function Rastreabilidade() {
                 <Info k="Motorista" v={insumo.motorista ?? "—"} />
               </dl>
             </div>
+
+            {insumo.carga && <CargaDetails insumo={insumo} ticket />}
 
             <RouteTrackingMap insumo={insumo} eventos={eventos} />
 

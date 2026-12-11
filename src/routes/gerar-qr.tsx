@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Printer, Save, QrCode as QrIcon } from "lucide-react";
@@ -108,6 +108,7 @@ function GerarQr() {
         </p>
       </div>
       <NovoQrForm />
+      <div className="rounded-2xl border border-border bg-card p-4 text-sm"><p>Para insumos de aplicação em carga, use o ticket com pesagem e destino da OS.</p><Link to="/cargas" className="mt-2 inline-flex font-semibold text-primary">Criar ticket de carga</Link></div>
       <h2 className="text-lg font-extrabold text-foreground">QR Code por produto</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {data.produtos.map((p) => <CartaoProduto key={p.id} p={p} />)}

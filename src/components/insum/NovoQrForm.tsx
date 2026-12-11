@@ -57,7 +57,7 @@ export function NovoQrForm() {
     resolver: zodResolver(schema),
     defaultValues: {
       produtoId: "",
-      osId: data.ordens.find((o) => o.status !== "concluida")?.id ?? "",
+      osId: data.ordens.find((o) => !o.planejamentoCarga && o.status !== "concluida")?.id ?? "",
       notaFiscal: "",
       lote: "",
       quantidade: "",
@@ -112,7 +112,7 @@ export function NovoQrForm() {
                 <FormLabel>Ordem de serviço *</FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl><SelectTrigger className="h-12"><SelectValue placeholder="Selecione" /></SelectTrigger></FormControl>
-                  <SelectContent>{data.ordens.map((o) => <SelectItem key={o.id} value={o.id}>{o.codigo} · {o.descricao}</SelectItem>)}</SelectContent>
+                  <SelectContent>{data.ordens.filter((o) => !o.planejamentoCarga).map((o) => <SelectItem key={o.id} value={o.id}>{o.codigo} · {o.descricao}</SelectItem>)}</SelectContent>
                 </Select>
                 <FormMessage />
               </FormItem>

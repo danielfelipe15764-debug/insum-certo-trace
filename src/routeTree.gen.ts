@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CargasRouteImport } from './routes/cargas'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as DivergenciasRouteImport } from './routes/divergencias'
 import { Route as EficienciaRouteImport } from './routes/eficiencia'
@@ -26,6 +27,11 @@ import { Route as UsuariosRouteImport } from './routes/usuarios'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CargasRoute = CargasRouteImport.update({
+  id: '/cargas',
+  path: '/cargas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
@@ -91,6 +97,7 @@ const UsuariosRoute = UsuariosRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/cargas': typeof CargasRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/divergencias': typeof DivergenciasRoute
   '/eficiencia': typeof EficienciaRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/cargas': typeof CargasRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/divergencias': typeof DivergenciasRoute
   '/eficiencia': typeof EficienciaRoute
@@ -122,6 +130,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/cargas': typeof CargasRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/divergencias': typeof DivergenciasRoute
   '/eficiencia': typeof EficienciaRoute
@@ -139,6 +148,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/cargas'
     | '/configuracoes'
     | '/divergencias'
     | '/eficiencia'
@@ -154,6 +164,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/cargas'
     | '/configuracoes'
     | '/divergencias'
     | '/eficiencia'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/cargas'
     | '/configuracoes'
     | '/divergencias'
     | '/eficiencia'
@@ -185,6 +197,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CargasRoute: typeof CargasRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   DivergenciasRoute: typeof DivergenciasRoute
   EficienciaRoute: typeof EficienciaRoute
@@ -206,6 +219,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cargas': {
+      id: '/cargas'
+      path: '/cargas'
+      fullPath: '/cargas'
+      preLoaderRoute: typeof CargasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/configuracoes': {
@@ -297,6 +317,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CargasRoute: CargasRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   DivergenciasRoute: DivergenciasRoute,
   EficienciaRoute: EficienciaRoute,

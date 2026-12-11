@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/insum/StatusBadge";
 import { useApp } from "@/lib/insum/store";
 import { exportarCsv } from "@/lib/insum/export";
 import { calcularEstouro, fmtEstouro } from "@/lib/insum/estouro";
+import { pesoLiquidoT } from "@/lib/insum/cargas";
 
 export const Route = createFileRoute("/insumos")({
   head: () => ({
@@ -46,13 +47,13 @@ function Insumos() {
           onClick={() =>
             exportarCsv(
               "insumcerto-insumos",
-              ["QR Code", "Produto", "NF", "Lote", "Vencimento", "Quantidade", "Aplicado", "Unidade", "Estouro %", "OS", "Fazenda", "Talhão", "Status"],
+              ["QR Code", "Produto", "NF", "Lote", "Vencimento", "Recomendado", "Aplicado", "Unidade", "Estouro %", "OS", "Fazenda", "Talhão", "Status", "Saído", "Tara kg", "Bruto kg", "Fornecedor", "Placa", "Motorista", "Hectares aplicados", "Sobra t", "Devolução t"],
               lista.map((i) => [
                 i.qrCode,
                 produto(i.produtoId)?.nome ?? "",
                 i.notaFiscal,
                 i.lote,
-                new Date(i.vencimento + "T12:00:00").toLocaleDateString("pt-BR"),
+                i.carga ? "Não se aplica" : new Date(i.vencimento + "T12:00:00").toLocaleDateString("pt-BR"),
                 i.quantidade,
                 i.quantidadeAplicada ?? "",
                 i.unidade ?? produto(i.produtoId)?.unidade ?? "",
@@ -61,6 +62,9 @@ function Insumos() {
                 fazenda(i.fazendaId)?.nome ?? "",
                 talhaoNome(i.fazendaId, i.talhaoId),
                 i.status,
+                i.carga ? pesoLiquidoT(i.carga.taraKg, i.carga.brutoKg) : i.quantidade,
+                i.carga?.taraKg ?? "", i.carga?.brutoKg ?? "", i.carga?.fornecedor ?? "", i.veiculo ?? "", i.motorista ?? "",
+                i.carga?.areaAplicadaHa ?? "", i.carga?.sobraT ?? "", i.carga?.devolucaoT ?? "",
               ]),
             )
           }
@@ -105,7 +109,7 @@ function Insumos() {
                 </p>
                 <p className="truncate text-base font-bold text-foreground">{produto(i.produtoId)?.nome}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  Lote {i.lote} · {i.quantidade} {produto(i.produtoId)?.unidade}
+                  Lote {i.lote} · {i.carga ? pesoLiquidoT(i.carga.taraKg, i.carga.brutoKg) : i.quantidade} {i.unidade ?? produto(i.produtoId)?.unidade}
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
                   {ordem(i.osId)?.codigo} · {fazenda(i.fazendaId)?.nome}
@@ -138,7 +142,7 @@ function Insumos() {
                 <td className="px-4 py-3 text-foreground">{produto(i.produtoId)?.nome}</td>
                 <td className="px-4 py-3 text-muted-foreground">{i.lote}</td>
                 <td className="px-4 py-3 text-muted-foreground">
-                  {i.quantidade} {produto(i.produtoId)?.unidade}
+                  {i.carga ? pesoLiquidoT(i.carga.taraKg, i.carga.brutoKg) : i.quantidade} {i.unidade ?? produto(i.produtoId)?.unidade}
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{ordem(i.osId)?.codigo}</td>
                 <td className="px-4 py-3 text-muted-foreground">
